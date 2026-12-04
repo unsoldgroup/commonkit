@@ -17,6 +17,7 @@ configuration.
 > path. The CommonKit desktop GUI is an alpha release for evaluation and
 > feedback.
 
+[How CommonKit works](#how-commonkit-works) ·
 [Explore CommonKit](https://unsoldgroup.github.io/commonkit/) ·
 [Read the Unsold.Group case study](docs/case-study-unsold-group.md) ·
 [Install the CLI from npm](#install-the-cli)
@@ -25,7 +26,7 @@ configuration.
 
 _Alpha desktop build on macOS; the local target name is anonymized for publication._
 
-## Context should travel
+## How CommonKit works
 
 Agent setups usually become trapped in one tool or machine. A useful skill
 lives in one agent's directory. Project conventions sit in a prompt nobody
@@ -57,6 +58,135 @@ manager or a dotfile engine. Version-pinned providers compute normalized
 desired resources in isolation. CommonKit owns target policy, mutation,
 receipts, verification, recovery, services, credential references, the
 persistent MCP relay, and mutable-state snapshots.
+
+### Setup and tools
+
+<details>
+<summary><strong>Rules and project instructions</strong></summary>
+
+Keep shared rules in the kit and project instructions beside the code. An
+agent can pick up the team's review rules on any configured machine. The
+project tells it which tests to run and how to release that application.
+
+</details>
+
+<details>
+<summary><strong>Skills and specialist agents</strong></summary>
+
+A skill gives an agent a repeatable procedure for jobs such as reviewing a
+change. Keep frequently used skills easy to discover and load the rest on demand.
+A specialist agent can take a defined part of the work with its own instructions.
+
+</details>
+
+<details>
+<summary><strong>Provider setup and companion tools</strong></summary>
+
+A provider translates the shared kit into the files an agent expects. A
+loadout can also declare companion tools, such as Engram for project memory or
+context-mode for searching tool output.
+
+[Tool ownership](docs/BOOTSTRAP.md) · [Platform support](docs/SUPPORT-MATRIX.md)
+
+</details>
+
+<details>
+<summary><strong>Tool connections and credentials</strong></summary>
+
+The Model Context Protocol (MCP) connects agents to tools. A deployment can
+use an optional remote portal for eligible services and a local relay for
+tools that run on the machine. Keep credential references in the kit and
+resolve the secret values separately on each target.
+
+[Remote portal setup](docs/CLOUDFLARE.md) · [Local relay](#local-mcp-relay-fallback)
+
+</details>
+
+### Device sync and memory
+
+<details>
+<summary><strong>Loadouts and device reconciliation</strong></summary>
+
+A loadout selects the rules, skills, and tools for a machine. CommonKit compares
+that desired setup with what's installed. Use `commonkit sync` to create a
+plan, inspect the diff, then apply and verify the approved plan. A laptop and
+remote worker can share the same skills while keeping distinct executable paths.
+
+[Try the workflow](#cli-onboarding)
+
+</details>
+
+<details>
+<summary><strong>Engram decision memory</strong></summary>
+
+Engram stores decisions, bug fixes, and conventions in a local database.
+Agents can search by project, keyword, or type. An agent can look up why
+a previous database migration used a particular rollout order.
+
+</details>
+
+<details>
+<summary><strong>Engram across devices</strong></summary>
+
+The current CommonKit source supports exchanging compressed Engram chunks
+between configured targets owned by the same person. Each device imports
+them into its own database and recognizes chunks it has already imported.
+Sharing across owners requires Engram to attest that each batch contains
+project-scoped records.
+
+[Engram sharing design](docs/adr/0022-share-engram-chunks-with-scope-gated-transport.md)
+
+</details>
+
+<details>
+<summary><strong>Context-mode</strong></summary>
+
+Context-mode indexes tool output so an agent can pull out the lines it needs.
+It can find a failing check in a long log without loading the entire log into
+the conversation. Durable project decisions go in Engram.
+
+</details>
+
+### Development workflow
+
+<details>
+<summary><strong>Delegation</strong></summary>
+
+Give an independent task, such as a mechanical rename, to a configured agent
+with a clear scope and expected result. The coordinating agent can keep working
+and review the returned diff against the same project rules.
+
+</details>
+
+<details>
+<summary><strong>Remote execution</strong></summary>
+
+Send a repository-declared job, such as a browser benchmark, to an eligible
+remote worker. The job can continue after the submitting session disconnects.
+
+[Durable execution](docs/scopes/durable-execution-v1.md)
+
+</details>
+
+<details>
+<summary><strong>Review, verification, and release</strong></summary>
+
+Reuse skills for review and verification. Use checks that match the revision
+and target you intend to ship. Each repository defines its own release checks
+and approvals.
+
+</details>
+
+<details>
+<summary><strong>Skill improvement</strong></summary>
+
+SkillOpt can propose skill changes from evaluations and approved, redacted
+usage evidence. A person reviews the proposal before publishing it. Other
+targets receive the approved skill through normal reconciliation.
+
+[SkillOpt operator guide](docs/runbooks/skillopt-provider.md)
+
+</details>
 
 ## Proven in the kit we carry
 
