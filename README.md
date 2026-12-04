@@ -20,7 +20,8 @@ configuration.
 [How CommonKit works](#how-commonkit-works) ·
 [Explore CommonKit](https://unsoldgroup.github.io/commonkit/) ·
 [Read the Unsold.Group case study](docs/case-study-unsold-group.md) ·
-[Install the CLI from npm](#install-the-cli)
+[Install the CLI from npm](#install-the-cli) ·
+[Set up your agent](docs/BOOTSTRAP.md#set-up-your-agent)
 
 ![CommonKit 0.2.0 alpha desktop status panel showing observed skills, devices, agent sessions, and an explicitly unchecked drift state.](docs/assets/commonkit-status-0.2.0.webp)
 
@@ -248,8 +249,9 @@ separately as a native download.
 
 Node.js 24 or newer is the current npm bootstrap requirement. Git, SSH, an
 authenticated GitHub CLI, and at least one authenticated agent client are
-needed for normal kit onboarding. CommonKit should carry most of the longer
-agent-tool list through opt-in loadouts; the exact current and proposed
+needed for normal kit onboarding. See [agent setup](docs/BOOTSTRAP.md#set-up-your-agent)
+for Claude Code, Codex, Mistral Vibe, and Antigravity. CommonKit should carry
+most of the longer agent-tool list through opt-in loadouts; the current and proposed
 ownership boundary is in [`docs/BOOTSTRAP.md`](docs/BOOTSTRAP.md).
 
 To build CommonKit from source instead:

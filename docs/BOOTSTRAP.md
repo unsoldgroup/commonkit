@@ -15,8 +15,9 @@ Install these outside CommonKit:
 3. **GitHub CLI (`gh`)**, authenticated to the account that owns or can read the
    kit repository. CommonKit uses `gh` as its initial identity and repository
    credential broker without copying its token.
-4. **Claude Code, Codex CLI, or both**, installed and authenticated through the
-   vendor's supported flow.
+4. **An agent client**, installed and signed in through its vendor. The
+   [agent setup](#set-up-your-agent) covers Claude Code, Codex, Mistral Vibe,
+   and Antigravity CLI.
 5. **CommonKit CLI** with
    `npm install --global @alunsoldgroup/commonkit`.
 
@@ -28,6 +29,55 @@ Bitwarden Secrets Manager is required only when a selected loadout contains
 `bws://` credential references. Install and authorize `bws` outside CommonKit;
 CommonKit may verify and use references but never owns the machine account or
 access token.
+
+## Set up your agent
+
+Install the [CommonKit CLI](../README.md#install-the-cli) and connect to a kit
+through [CLI onboarding](../README.md#cli-onboarding). Choose a loadout with
+the rules and skills you want on this machine. Review and apply its plan.
+
+The public onboarding flow covers the managed Claude Code and Codex
+integration. Set up Vibe and Antigravity through their own client
+configuration. If you want decision memory, [install Engram](https://github.com/Gentleman-Programming/engram#install)
+on the machine that runs the client. Find its absolute executable path with
+`command -v engram` in a POSIX shell. Use one Engram connection per client.
+
+| Client | Rules and skills | Engram connection |
+| --- | --- | --- |
+| Claude Code | Apply a loadout with Claude Code assets. Start a session in the project and check its instructions and skills. | Run `engram setup claude-code` if the client doesn't already have the Engram integration. |
+| Codex | Apply a loadout with Codex assets. Start a session in the project and check its instructions and skills. | Run `engram setup codex` if the client doesn't already have the Engram integration. |
+| Mistral Vibe | Add the absolute directory containing your kit's skill folders to `skill_paths` in your Vibe config. Keep project instructions in `AGENTS.md`. | Run `vibe mcp add engram --transport stdio --command /absolute/path/to/engram --arg mcp`. |
+| Antigravity CLI | Add the absolute kit skills directory to the client profile's skill discovery manifest. Keep project instructions in `AGENTS.md`. | Run `engram setup antigravity-cli` for the standalone CLI, or register the Engram executable with the single argument `mcp` in the profile used by your launcher. |
+
+[Engram agent setup](https://github.com/Gentleman-Programming/engram/blob/main/docs/AGENT-SETUP.md) ·
+[Vibe client configuration](https://github.com/mistralai/mistral-vibe/blob/main/vibe/plugins/builtins/vibe/skills/vibe/SKILL.md) ·
+[Antigravity skill discovery](https://antigravity.google/docs/customization-discovery/?tab=cli)
+
+For Vibe, add the directory to the top-level `skill_paths` array in
+`~/.vibe/config.toml`, or in the config under `VIBE_HOME` if you set it.
+For standalone Antigravity, add an entry like the following to
+`~/.gemini/config/skills.json`. Keep any existing entries.
+
+```json
+{"entries": [{"path": "/absolute/path/to/kit/skills"}]}
+```
+
+To register Engram manually in standalone Antigravity, run
+`agy mcp add engram /absolute/path/to/engram mcp`.
+
+If a launcher gives the client a separate profile, apply the steps to that
+profile. For example, T3 can give Antigravity its own profile. A server you
+register in standalone Antigravity belongs to the standalone profile.
+
+### Verify the setup
+
+1. Start a fresh session in the project using the client and profile you set up.
+2. Ask the agent to load a known skill from your kit.
+3. If you enabled Engram, ask it to use `mem_search` to retrieve a known decision
+   for that project. Use a disposable project and test decision for a clean install.
+
+These checks verify the client on one machine. Cross-device memory sync requires
+[separate configuration and verification](adr/0022-share-engram-chunks-with-scope-gated-transport.md).
 
 ## What CommonKit carries today
 
