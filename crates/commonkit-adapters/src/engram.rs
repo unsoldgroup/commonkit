@@ -515,6 +515,7 @@ impl EngramChunkAdapter {
         recover_local_stage_files(&right.root)?;
         let left_manifest = read_manifest(&left.root)?;
         let right_manifest = read_manifest(&right.root)?;
+        let merged = merge_manifests(&left_manifest, &right_manifest)?;
         let left_chunks = manifest_map(&left_manifest)?;
         let right_chunks = manifest_map(&right_manifest)?;
         let mut moved = Vec::new();
@@ -540,7 +541,6 @@ impl EngramChunkAdapter {
                 return Err(EngramError::ChunkCollision(id.clone()));
             }
         }
-        let merged = merge_manifests(left_manifest, right_manifest)?;
         write_manifest(&left.root, &merged)?;
         write_manifest(&right.root, &merged)?;
         Ok(EngramReconciliationReceipt {
@@ -640,6 +640,7 @@ impl EngramChunkAdapter {
         recover_target_stage_files(right_filesystem, &right.root)?;
         let left_manifest = read_target_manifest(left_filesystem, &left.root)?;
         let right_manifest = read_target_manifest(right_filesystem, &right.root)?;
+        let merged = merge_manifests(&left_manifest, &right_manifest)?;
         let left_chunks = manifest_map(&left_manifest)?;
         let right_chunks = manifest_map(&right_manifest)?;
         let mut moved = Vec::new();
@@ -679,7 +680,6 @@ impl EngramChunkAdapter {
                 return Err(EngramError::ChunkCollision(id.clone()));
             }
         }
-        let merged = merge_manifests(left_manifest, right_manifest)?;
         write_target_manifest(left_filesystem, &left.root, &merged)?;
         write_target_manifest(right_filesystem, &right.root, &merged)?;
         Ok(EngramTargetReconciliationReceipt {
@@ -886,9 +886,6 @@ fn read_target_manifest(
         .read_file(&target_path(root, "manifest.json")?)?
         .ok_or(EngramError::TargetUnreachable)?;
     let manifest: EngramManifest = serde_json::from_slice(&bytes)?;
-    if manifest.version != 1 {
-        return Err(EngramError::UnsupportedManifestVersion);
-    }
     manifest_map(&manifest)?;
     Ok(manifest)
 }
@@ -1009,6 +1006,9 @@ fn run_engram(
 fn manifest_map(
     manifest: &EngramManifest,
 ) -> Result<BTreeMap<String, EngramManifestChunk>, EngramError> {
+    if !matches!(manifest.version, 1 | 2) {
+        return Err(EngramError::UnsupportedManifestVersion);
+    }
     let mut chunks = BTreeMap::new();
     for chunk in &manifest.chunks {
         validate_chunk_id(&chunk.id)?;
@@ -1020,14 +1020,19 @@ fn manifest_map(
 }
 
 fn merge_manifests(
-    left: EngramManifest,
-    right: EngramManifest,
+    left: &EngramManifest,
+    right: &EngramManifest,
 ) -> Result<EngramManifest, EngramError> {
-    if left.version != 1 || right.version != 1 {
-        return Err(EngramError::UnsupportedManifestVersion);
+    // Engram v2 marks newer ownership semantics. Only Engram can upgrade
+    // a legacy v1 manifest, since CommonKit treats chunk contents as opaque.
+    if left.version != right.version {
+        return Err(EngramError::ManifestVersionMismatch {
+            left: left.version,
+            right: right.version,
+        });
     }
-    let mut chunks = manifest_map(&left)?;
-    for (id, chunk) in manifest_map(&right)? {
+    let mut chunks = manifest_map(left)?;
+    for (id, chunk) in manifest_map(right)? {
         if let Some(existing) = chunks.get(&id) {
             if serde_json::to_value(existing)? != serde_json::to_value(&chunk)? {
                 return Err(EngramError::ManifestCollision(id));
@@ -1037,7 +1042,7 @@ fn merge_manifests(
         }
     }
     Ok(EngramManifest {
-        version: 1,
+        version: left.version,
         chunks: chunks.into_values().collect(),
     })
 }
@@ -1048,9 +1053,6 @@ fn read_manifest(root: &Path) -> Result<EngramManifest, EngramError> {
     let mut bytes = Vec::new();
     file.read_to_end(&mut bytes)?;
     let manifest: EngramManifest = serde_json::from_slice(&bytes)?;
-    if manifest.version != 1 {
-        return Err(EngramError::UnsupportedManifestVersion);
-    }
     manifest_map(&manifest)?;
     Ok(manifest)
 }
@@ -1238,6 +1240,8 @@ pub enum EngramError {
     DuplicateChunk(String),
     #[error("unsupported Engram manifest version")]
     UnsupportedManifestVersion,
+    #[error("Engram manifest versions differ ({left} and {right})")]
+    ManifestVersionMismatch { left: u32, right: u32 },
     #[error("personal Engram chunks are never transportable")]
     PersonalTransport,
     #[error("Engram project identities do not match")]
