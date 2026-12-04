@@ -2,7 +2,7 @@ use std::fs;
 
 use commonkit_adapters::{
     EngramChunkAdapter, EngramChunkSetDeclaration, EngramChunkSetState, EngramCommandOutput,
-    EngramCommandRunner, EngramGrant, EngramGrantState, EngramOwnerId, EngramScope,
+    EngramCommandRunner, EngramError, EngramGrant, EngramGrantState, EngramOwnerId, EngramScope,
     EngramTargetChunkSetDeclaration, EngramTargetSyncMode, LocalTargetFilesystem,
     NormalizedManagedPath, ProcessEngramCommandRunner, SshFilesystemRequest, SshFilesystemResponse,
     SshFilesystemTransport, SshTargetFilesystem, TargetFilesystemError,
@@ -13,6 +13,10 @@ use serde_json::json;
 use sha2::{Digest, Sha256};
 
 fn write_chunk_set(root: &std::path::Path, chunks: &[(&str, &[u8])]) {
+    write_chunk_set_with_version(root, chunks, 1);
+}
+
+fn write_chunk_set_with_version(root: &std::path::Path, chunks: &[(&str, &[u8])], version: u32) {
     fs::create_dir_all(root.join("chunks")).unwrap();
     let manifest_chunks = chunks
         .iter()
@@ -29,12 +33,58 @@ fn write_chunk_set(root: &std::path::Path, chunks: &[(&str, &[u8])]) {
         .collect::<Vec<_>>();
     fs::write(
         root.join("manifest.json"),
-        serde_json::to_vec_pretty(&json!({"version": 1, "chunks": manifest_chunks})).unwrap(),
+        serde_json::to_vec_pretty(&json!({"version": version, "chunks": manifest_chunks})).unwrap(),
     )
     .unwrap();
     for (id, bytes) in chunks {
         fs::write(root.join("chunks").join(format!("{id}.jsonl.gz")), bytes).unwrap();
     }
+}
+
+#[test]
+fn owner_reconcile_preserves_the_engram_v2_manifest() {
+    let directory = tempfile::tempdir().unwrap();
+    let left = directory.path().join("left/.engram");
+    let right = directory.path().join("right/.engram");
+    write_chunk_set_with_version(&left, &[("11111111", b"left")], 2);
+    write_chunk_set_with_version(&right, &[("22222222", b"right")], 2);
+
+    let first = EngramChunkAdapter::reconcile(&declaration(&left), &declaration(&right)).unwrap();
+    let second = EngramChunkAdapter::reconcile(&declaration(&left), &declaration(&right)).unwrap();
+
+    assert_eq!(first.moved.len(), 2);
+    assert!(second.moved.is_empty());
+    for root in [&left, &right] {
+        let manifest: serde_json::Value =
+            serde_json::from_slice(&fs::read(root.join("manifest.json")).unwrap()).unwrap();
+        assert_eq!(manifest["version"], 2);
+        assert_eq!(
+            EngramChunkAdapter::status(&declaration(root))
+                .unwrap()
+                .present
+                .len(),
+            2
+        );
+    }
+}
+
+#[test]
+fn owner_reconcile_rejects_mixed_manifest_versions_before_copying_chunks() {
+    let directory = tempfile::tempdir().unwrap();
+    let left = directory.path().join("left/.engram");
+    let right = directory.path().join("right/.engram");
+    write_chunk_set(&left, &[("11111111", b"left")]);
+    write_chunk_set_with_version(&right, &[("22222222", b"right")], 2);
+
+    let error =
+        EngramChunkAdapter::reconcile(&declaration(&left), &declaration(&right)).unwrap_err();
+
+    assert!(matches!(
+        error,
+        EngramError::ManifestVersionMismatch { left: 1, right: 2 }
+    ));
+    assert!(!left.join("chunks/22222222.jsonl.gz").exists());
+    assert!(!right.join("chunks/11111111.jsonl.gz").exists());
 }
 
 fn write_project_attestation(root: &std::path::Path, chunks: &[(&str, &[u8])]) {
@@ -433,8 +483,12 @@ fn target_reconcile_carries_opaque_chunks_across_capability_roots() {
     let directory = tempfile::tempdir().unwrap();
     let left_root = directory.path().join("left-target");
     let right_root = directory.path().join("right-target");
-    write_chunk_set(&left_root.join("repo/.engram"), &[("11111111", b"left")]);
-    write_chunk_set(&right_root.join("repo/.engram"), &[("22222222", b"right")]);
+    write_chunk_set_with_version(&left_root.join("repo/.engram"), &[("11111111", b"left")], 2);
+    write_chunk_set_with_version(
+        &right_root.join("repo/.engram"),
+        &[("22222222", b"right")],
+        2,
+    );
     let left_fs = LocalTargetFilesystem::open(&left_root, RootAccess::ReadWrite).unwrap();
     let right_fs = LocalTargetFilesystem::open(&right_root, RootAccess::ReadWrite).unwrap();
     let target_declaration = |target: &str| EngramTargetChunkSetDeclaration {
